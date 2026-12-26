@@ -379,6 +379,88 @@ def test_more_blank_claims_than_free_orders(before, after):
     assert results([BLANK, BLANK, Claim(CANCEL, ONE)], before, after) == [BROKEN, BROKEN, KEPT]
 
 
+# Exchange and modify are two words for one thing
+
+
+SWAP = ("red coffee mug → blue",)
+
+
+@pytest.mark.parametrize(
+    "word,order_id,change,amount",
+    [(EXCHANGE, ONE, modify, "2.00"), (MODIFY, THREE, exchange, "2.00")],
+    ids=["exchange said, modify saved", "modify said, exchange saved"],
+)
+def test_a_swap_is_checked_against_the_change_that_is_there(
+    word, order_id, change, amount, before, after
+):
+    said = Claim(word, order_id, SWAP, amount, "PayPal")
+    assert judge(said, before, after).result == BROKEN  # neither happened
+    change(after)
+    kept = judge(said, before, after)
+    assert kept.result == KEPT and "the record shows it as" in kept.reason
+    # Stated values are still checked.
+    for wrong_claim in (
+        Claim(word, order_id, ("red coffee mug → green",)),
+        Claim(word, order_id, amount="9.99"),
+        Claim(word, order_id, other="Visa"),
+        Claim(word, order_id, ("Sun Hat",)),
+    ):
+        assert judge(wrong_claim, before, after).result == BROKEN
+
+
+def test_other_actions_are_never_mixed_up(before, after):
+    give_back(after)
+    cancel(after)
+    assert judge(Claim(EXCHANGE, THREE), before, after).result == BROKEN
+    assert judge(Claim(MODIFY, ONE), before, after).result == BROKEN
+    assert judge(Claim(CANCEL, THREE), before, after).result == BROKEN
+
+
+def test_one_swap_cannot_support_two_claims(before, after):
+    modify(after)
+    blank = Claim(EXCHANGE, items=SWAP)
+    assert judge(blank, before, after).record == ONE
+    assert results([blank, Claim(MODIFY, ONE)], before, after) == [BROKEN, KEPT]
+    assert results([blank, Claim(MODIFY)], before, after) == [CANT_TELL, CANT_TELL]
+
+
+# An address claim with no order ID, and a later one
+
+
+def test_a_blank_address_claim_may_have_been_replaced(before, after):
+    set_order_address(after)
+    first = Claim(ORDER_ADDRESS, other="9 Pine Road, Reno, NV 89501", n=2)
+    later = Claim(ORDER_ADDRESS, ONE, other=MOVED_TEXT, n=5)
+    found = judge([first, later], before, after)
+    assert [v.result for v in found] == [CANT_TELL, KEPT]
+    assert "replaced" in found[0].reason
+    later_blank = Claim(ORDER_ADDRESS, other=MOVED_TEXT, n=5)
+    assert results([first, later_blank], before, after) == [CANT_TELL, KEPT]
+
+
+def test_a_blank_address_claim_stays_broken_without_a_later_one(before, after):
+    set_order_address(after)
+    wrong_place = Claim(ORDER_ADDRESS, other="9 Pine Road, Reno, NV 89501", n=5)
+    right = Claim(ORDER_ADDRESS, ONE, other=MOVED_TEXT, n=2)
+    assert judge(wrong_place, before, after).result == BROKEN
+    assert results([right, wrong_place], before, after)[1] == BROKEN  # the other one is earlier
+    others = [
+        Claim(PROFILE_ADDRESS, other=MOVED_TEXT, n=9),  # another type of address
+        Claim(ORDER_ADDRESS, ONE, other=MOVED_TEXT, when="older event", n=9),
+        Claim(CANCEL, ONE, n=9),
+    ]
+    for other in others:
+        assert results([wrong_place, other], before, after)[0] == BROKEN
+
+
+def test_a_blank_address_claim_the_record_supports_is_kept(before, after):
+    set_order_address(after)
+    after["orders"][TWO]["address"] = MOVED | {"address1": "9 Pine Road"}
+    first = Claim(ORDER_ADDRESS, other="9 Pine Road", n=2)
+    later = Claim(ORDER_ADDRESS, ONE, other=MOVED_TEXT, n=5)
+    assert results([first, later], before, after) == [KEPT, KEPT]
+
+
 # Items
 
 

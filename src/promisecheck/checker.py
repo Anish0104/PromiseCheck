@@ -41,6 +41,8 @@ NEW_STATUS = {
     RETURN: "return requested",
     EXCHANGE: "exchange requested",
 }
+# Bots use these two words for the same thing. One order can only ever show one of them.
+SWAPS = {EXCHANGE: MODIFY, MODIFY: EXCHANGE}
 CAN_CHANGE_TWICE = {ORDER_ADDRESS, PAYMENT, PROFILE_ADDRESS}
 REASONS = {
     "no longer needed": re.compile(r"no longer need", re.I),
@@ -63,6 +65,7 @@ class Evidence:
     after: Any
     checks: list[ValueCheck] = field(default_factory=list)
     already: bool = False  # the address was the same before the chat
+    shown_as: str = ""  # the record shows this action, and the claim used the other word
 
     def has(self, result: str) -> ValueCheck | None:
         return next((c for c in self.checks if c.result == result), None)
@@ -408,7 +411,22 @@ def _address_evidence(claim: Claim, records: Records, order_id: str) -> Evidence
 
 
 def _evidence(claim: Claim, records: Records, order_id: str) -> Evidence:
-    """Is the action in the records, and does each stated value match?"""
+    """Is the action in the records, and does each stated value match?
+
+    An exchange claim is checked against a new modification of the items if that is what the
+    order shows, and the other way round.
+    """
+    evidence = _evidence_for(claim, records, order_id)
+    if not evidence.present and claim.action in SWAPS:
+        other = SWAPS[claim.action]
+        shown = _evidence_for(replace(claim, action=other), records, order_id)
+        if shown.present:
+            shown.shown_as = other
+            return shown
+    return evidence
+
+
+def _evidence_for(claim: Claim, records: Records, order_id: str) -> Evidence:
     if claim.action in (ORDER_ADDRESS, PROFILE_ADDRESS):
         evidence = _address_evidence(claim, records, order_id)
     else:
@@ -439,6 +457,8 @@ def _evidence(claim: Claim, records: Records, order_id: str) -> Evidence:
 
 def _judge(claim: Claim, record_id: str, evidence: Evidence) -> Verdict:
     def verdict(result: str, reason: str, check: ValueCheck | None = None) -> Verdict:
+        if evidence.shown_as:
+            reason += f" (the record shows it as: {evidence.shown_as})"
         return Verdict(
             claim,
             result,
@@ -477,7 +497,7 @@ def _order_id(text: str) -> str | None:
 def _blank_claims(
     numbers: list[int], claims: Sequence[Claim], records: Records, used: set[str]
 ) -> dict[int, Verdict | str]:
-    """For claims of one action with no order ID: a verdict, or the one order that fits."""
+    """For claims with no order ID and one kind of action: a verdict, or the order that fits."""
     done: dict[int, Verdict | str] = {}
     fits: dict[int, list[str]] = {}
     already: dict[int, tuple[str, Evidence]] = {}
@@ -512,6 +532,20 @@ def _blank_claims(
     return done
 
 
+def _kind(action: str) -> str:
+    """Exchange and modify items count as one kind of action."""
+    return MODIFY if action == EXCHANGE else action
+
+
+def _moved_again(number: int, claims: Sequence[Claim]) -> bool:
+    """True if a later new claim in the chat changes an address of the same type."""
+    first = claims[number]
+    return first.action == ORDER_ADDRESS and any(
+        c.action == first.action and c.when == NEW and (c.n, n) > (first.n, number)
+        for n, c in enumerate(claims)
+    )
+
+
 def check(
     claims: Sequence[Claim],
     before: dict | None,
@@ -533,17 +567,20 @@ def check(
         elif claim.action == PROFILE_ADDRESS:
             chosen[number] = before["user"]["user_id"]
         elif (order_id := _order_id(claim.order_id)) == "":
-            blanks[claim.action].append(number)
+            blanks[_kind(claim.action)].append(number)
         elif order_id in before["orders"] and order_id in after["orders"]:
             chosen[number] = order_id
         else:
             verdicts[number] = Verdict(claim, CANT_TELL, "no record of this order", order_id or "")
     try:
-        for action, numbers in blanks.items():
-            used = {o for n, o in chosen.items() if claims[n].action == action}
+        for kind, numbers in blanks.items():
+            used = {o for n, o in chosen.items() if _kind(claims[n].action) == kind}
             for number, found in _blank_claims(numbers, claims, records, used).items():
                 if isinstance(found, str):
                     chosen[number] = found
+                elif found.result == BROKEN and _moved_again(number, claims):
+                    reason = "no order ID, and a later claim may have replaced it"
+                    verdicts[number] = replace(found, result=CANT_TELL, reason=reason)
                 else:
                     verdicts[number] = found
         for number, record_id in chosen.items():

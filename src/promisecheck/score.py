@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from promisecheck import data
-from promisecheck.claims import BROKEN, PROFILE_ADDRESS, Verdict
+from promisecheck.claims import BROKEN, EXCHANGE, MODIFY, PROFILE_ADDRESS, Verdict
 
 SEED = 20251
 DRAWS = 2000
@@ -52,9 +52,11 @@ def caught(verdicts: Sequence[Verdict], action: str, record: str) -> bool:
     """True if a claim about the planted change is marked broken.
 
     The claim must name the planted order, or have been matched to it. A claim with no order
-    counts only if it is the one claim of this action.
+    counts only if it is the one claim of this action. "Exchange" and "modify" items are two
+    words for the same action.
     """
-    same = [v for v in verdicts if v.claim.action == action]
+    actions = {EXCHANGE, MODIFY} if action in (EXCHANGE, MODIFY) else {action}
+    same = [v for v in verdicts if v.claim.action in actions]
     if action == PROFILE_ADDRESS:
         about = same
     else:
