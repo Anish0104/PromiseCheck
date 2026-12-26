@@ -59,6 +59,9 @@
           future refund is not a separate claim. Put the refund amount in the amount field.</li>
         <li>"I cancelled it" after the customer asks again is still "new" if it happened in this chat.
           "Older event" means it happened before this chat.</li>
+        <li>If the claim does not state the order ID, use the ID from earlier in the chat when it is clear
+          which order the bot means. If it is not clear, or the change is to the customer's profile,
+          leave it blank.</li>
       </ul>
     </details>
     <p id="message" class="need" role="status"></p>
