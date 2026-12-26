@@ -30,7 +30,6 @@ ACTIONS = (
     "modify order address",
     "modify payment",
     "modify profile address",
-    "other",
 )
 WHEN = ("new", "older event")
 TEXT_FIELDS = ("quote", "action", "order_id", "amount", "other", "when")

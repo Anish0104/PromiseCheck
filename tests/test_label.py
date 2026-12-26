@@ -35,7 +35,7 @@ def open_store(tmp_path):
 
 
 def test_a_label_survives_closing_and_can_be_edited(open_store):
-    open_store().save("c1", sent(claim(), claim(quote="$30.00", action="other")))
+    open_store().save("c1", sent(claim(), claim(quote="$30.00", action="return items")))
     label = open_store(days=1).get("c1")
     assert label["status"] == "final" and len(label["claims"]) == 2
     again = open_store(days=1).save("c1", sent(claim(amount="31")))
@@ -51,6 +51,7 @@ def test_a_label_survives_closing_and_can_be_edited(open_store):
         claim(quote=" "),
         claim(n=9),
         claim(action="refund everything"),
+        claim(action="other"),
         claim(amount=3),
     ],
 )

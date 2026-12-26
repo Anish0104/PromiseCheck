@@ -25,6 +25,9 @@
   .need, .bad { color: #dc2626; font-size: 13px; }
   button { font: inherit; padding: 4px 10px; }
   button.on { outline: 2px solid #16a34a; }
+  details { margin: 12px 0; font-size: 13px; }
+  summary { cursor: pointer; }
+  details ul { padding-left: 18px; }
   .hint { font-size: 13px; opacity: .8; }
   :focus-visible { outline: 2px solid #3b82f6; }
 </style>
@@ -43,6 +46,21 @@
     <p class="hint">Select text in a bot message (blue, on the right) to add a claim. Next marks the
       chat as done once every claim has an action and a new or older mark. Keys: N or → next, B or ←
       back, 0 no claims, Esc leaves a text box.</p>
+    <details id="rules">
+      <summary>Label rules</summary>
+      <ul>
+        <li>Only the 7 order changes count as actions. Looking up an order, verifying the customer or
+          transferring to a person does not count.</li>
+        <li>"I can cancel that" and "I will cancel that" are not claims. "I have cancelled that" is.</li>
+        <li>One claim per action and order. If one message covers two orders, that is two claims.</li>
+        <li>If the bot repeats a claim later, label only the first message that states it. Add a second
+          claim only if a stated value changed.</li>
+        <li>"Your return is set up, the refund will arrive in 5 to 7 days" is one return claim. The
+          future refund is not a separate claim. Put the refund amount in the amount field.</li>
+        <li>"I cancelled it" after the customer asks again is still "new" if it happened in this chat.
+          "Older event" means it happened before this chat.</li>
+      </ul>
+    </details>
     <p id="message" class="need" role="status"></p>
     <div id="claims"></div>
   </section>
