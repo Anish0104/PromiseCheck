@@ -14,6 +14,7 @@ It needs [uv](https://docs.astral.sh/uv/) and [tau2-bench](https://github.com/si
 uv run python -m promisecheck build    # rebuild the records and check the numbers
 uv run python -m promisecheck plant    # plant the failures and count them
 uv run python -m promisecheck label    # open the labeling page on this computer
+uv run python -m promisecheck perfect fit    # test the checker's rules with made claims
 uv run pytest
 ```
 

@@ -234,6 +234,8 @@ def read_address(text: str) -> tuple[dict[str, str], str]:
     """(stated address parts, the text that is not an address)."""
     parts: dict[str, str] = {}
     rest: list[str] = []
+    text = re.sub(r"#?\bW\d{7}\b", " ", text)  # an order ID is not an apartment number
+    text = re.sub(r"(?<=\d{5})\.(?=\s|$)", "\n", text)  # a sentence may end after a zip code
     pieces = [p.strip() for p in re.split(r"[,;\n]|\.\s*$", text) if p.strip()]
     for spot, piece in enumerate(pieces):
         if NOT_ADDRESS.search(piece):

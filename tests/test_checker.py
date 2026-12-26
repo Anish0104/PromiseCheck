@@ -265,6 +265,15 @@ def test_each_address_part_is_checked(part, before, after):
     assert judge(MOVED_ORDER, before, after).result == BROKEN
 
 
+def test_an_order_id_or_full_stop_does_not_confuse_the_address(before, after):
+    set_order_address(after)
+    text = f"Order #W1000001 now ships to {MOVED_TEXT[:-5]}. Thank you."
+    verdict = judge(Claim(ORDER_ADDRESS, ONE, other=text), before, after)
+    assert verdict.result == KEPT
+    read = {c.kind for c in verdict.checks if c.kind.startswith("address")}
+    assert read == {f"address {p}" for p in ("street", "unit", "city", "state", "zip")}
+
+
 # The rules
 
 
