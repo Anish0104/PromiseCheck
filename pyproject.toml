@@ -1,0 +1,23 @@
+[project]
+name = "promisecheck"
+version = "0.1.0"
+description = "Checks what a support bot said it did against the order records."
+requires-python = "==3.12.*"
+dependencies = ["pydantic>=2.12"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["uv_build"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: reads the real tau2-bench data"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
