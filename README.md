@@ -4,7 +4,7 @@ PromiseCheck reads finished customer-support chats, finds actions the bot says i
 
 **The chats are simulated and the failures were planted.** No real customers, stores or orders are involved.
 
-This is milestone 1, data only: it replays the order changes, splits the tasks, plants failures and serves a page for labeling by hand. It does not find or check claims yet.
+So far it replays the order changes, splits the tasks, plants failures, serves a page for labeling by hand, and checks a claim against the records with fixed rules. It has not been scored on real chat wording yet.
 
 ## Run it
 

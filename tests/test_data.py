@@ -96,17 +96,29 @@ def test_a_task_with_no_customer_stops_the_split(store, make_chat):
         task_customers([record])
 
 
-def test_checker_input_holds_no_tool_data(store, make_chat):
+def test_checker_input_holds_no_tool_data(raw, store, make_chat):
     chat = make_chat(CANCEL)
     record = replay_chat(store, chat)
-    seen = checker_input(chat, record.before, record.after)
-    assert set(seen) == {"messages", "before", "after"}
+    seen = checker_input(chat, record.before, record.after, raw["products"])
+    assert set(seen) == {"messages", "before", "after", "exchange_items_info"}
+    assert seen["exchange_items_info"] == {"before": {}, "after": {}}
     tool_text = [m["content"] for m in chat.messages if m["role"] == "tool"]
     shown = json.dumps(seen["messages"])
     assert "SECRET-NOTE" not in shown  # text sent along with a tool call
     assert "STOP" not in shown and "call_" not in shown and "made-up" not in shown
     assert not any(t in m["text"] for t in tool_text for m in seen["messages"])
     assert [m["n"] for m in visible_messages(chat)] == [1, 2, 3]  # no gaps
+
+
+def test_checker_input_describes_only_the_new_exchange_items(raw, store, make_chat):
+    swap = dict(order_id="#D1", item_ids=["m1"], new_item_ids=["m2"], payment_method_id="card_1")
+    chat = make_chat(("exchange_delivered_order_items", swap))
+    record = replay_chat(store, chat)
+    info = checker_input(chat, record.before, record.after, raw["products"])["exchange_items_info"]
+    assert info == {
+        "before": {},
+        "after": {"m2": {"name": "mug", "options": {"color": "blue"}, "price": 12.0}},
+    }
 
 
 @pytest.mark.slow

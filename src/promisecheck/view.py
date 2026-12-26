@@ -25,6 +25,32 @@ def visible_messages(chat: Chat) -> list[dict]:
     return shown
 
 
-def checker_input(chat: Chat, before: dict | None, after: dict | None) -> dict:
-    """Visible messages plus the records before and after. Nothing else."""
-    return {"messages": visible_messages(chat), "before": before, "after": after}
+def exchange_items_info(records: dict | None, products: dict) -> dict:
+    """Name, options and price of each new item in the customer's exchanges, by item ID.
+
+    An exchange saves only the new item's ID. Nothing else from the product list is given.
+    """
+    orders = records["orders"].values() if records else []
+    wanted = {i for order in orders for i in order["exchange_new_items"] or []}
+    return {
+        item_id: {
+            "name": product["name"],
+            "options": product["variants"][item_id]["options"],
+            "price": product["variants"][item_id]["price"],
+        }
+        for product in products.values()
+        for item_id in sorted(wanted & set(product["variants"]))
+    }
+
+
+def checker_input(chat: Chat, before: dict | None, after: dict | None, products: dict) -> dict:
+    """The one input every checking system gets. Only the new exchange items use `products`."""
+    return {
+        "messages": visible_messages(chat),
+        "before": before,
+        "after": after,
+        "exchange_items_info": {
+            "before": exchange_items_info(before, products),
+            "after": exchange_items_info(after, products),
+        },
+    }
