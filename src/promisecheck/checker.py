@@ -158,14 +158,16 @@ def _check_items(claim: Claim, records: Records, order_id: str) -> list[ValueChe
     for line, side in lines:
         pool = [(n, item) for n, (s, item) in enumerate(places) if side in ("", s)]
         if ids := match.item_ids(line):
-            fits = [
-                n
+            how = {
+                n: match.compare_options(line, item, known)
                 for n, item in pool
                 if item.item_id == ids[0]
-                and match.compare_options(line, item, known) != match.DIFFERENT
-            ]
+            }
+            fits = [n for n in how if how[n] != match.DIFFERENT]
             if fits:
                 wanted.append((line, fits))
+                if all(how[n] == match.MAYBE for n in fits):  # the ID decides, but say so
+                    checks.append(ValueCheck("unrecognized item words", line, NOT_RECORDED))
             else:
                 checks.append(result(line, CONTRADICTS))
             continue
